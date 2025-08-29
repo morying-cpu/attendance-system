@@ -1,0 +1,1929 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบเช็คชื่อการดูงาน 2569</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .tab-button.active { 
+            background-color: #3b82f6; 
+            color: white; 
+        }
+        .loading { 
+            display: inline-block; 
+            width: 20px; 
+            height: 20px; 
+            border: 3px solid #f3f3f3; 
+            border-top: 3px solid #3498db; 
+            border-radius: 50%; 
+            animation: spin 1s linear infinite; 
+        }
+        @keyframes spin { 
+            0% { transform: rotate(0deg); } 
+            100% { transform: rotate(360deg); } 
+        }
+        .success-message { 
+            background-color: #d1fae5; 
+            color: #065f46; 
+            border: 1px solid #a7f3d0; 
+        }
+        .error-message { 
+            background-color: #fee2e2; 
+            color: #991b1b; 
+            border: 1px solid #fca5a5; 
+        }
+        .student-card {
+            transition: all 0.3s ease;
+            border: 2px solid transparent;
+        }
+        .student-card.present {
+            border-color: #10b981;
+            background-color: #ecfdf5;
+        }
+        .student-card.absent {
+            border-color: #ef4444;
+            background-color: #fef2f2;
+        }
+        .student-card.late {
+            border-color: #f59e0b;
+            background-color: #fffbeb;
+        }
+        .bus-filter.active {
+            background-color: #3b82f6;
+            color: white;
+        }
+        .course-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        .course-สธท\. { background-color: #dbeafe; color: #1e40af; }
+        .course-นอส\.บก\.ทท\. { background-color: #dcfce7; color: #166534; }
+        .course-สธร\. { background-color: #fef3c7; color: #92400e; }
+        .admin-tab-content { display: none; }
+        .admin-tab-content.active { display: block; }
+        .admin-tab-button.active { 
+            background-color: #3b82f6; 
+            color: white; 
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <!-- Header -->
+        <div class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-gray-800 mb-2">ระบบเช็คชื่อการดูงาน</h1>
+            <p class="text-gray-600">วิทยาลัยเสนาธิการทหาร</p>
+        </div>
+
+        <!-- Tab Navigation -->
+        <div class="bg-white rounded-lg shadow-lg mb-6">
+            <div class="flex flex-wrap border-b">
+                <button class="tab-button px-6 py-3 font-medium text-gray-600 hover:text-blue-600 border-b-2 border-transparent hover:border-blue-600 active" onclick="showTab('attendance')">
+                    📋 เช็คชื่อ
+                </button>
+                <button class="tab-button px-6 py-3 font-medium text-gray-600 hover:text-blue-600 border-b-2 border-transparent hover:border-blue-600" onclick="showTab('admin')" id="adminTab" style="display: none;">
+                    🔐 แอดมิน
+                </button>
+                <button class="tab-button px-6 py-3 font-medium text-gray-600 hover:text-blue-600 border-b-2 border-transparent hover:border-blue-600" onclick="showTab('reports')">
+                    📊 รายงาน
+                </button>
+                <button class="tab-button px-6 py-3 font-medium text-gray-600 hover:text-blue-600 border-b-2 border-transparent hover:border-blue-600" onclick="showAdminLogin()">
+                    🔑 เข้าสู่ระบบแอดมิน
+                </button>
+            </div>
+
+            <!-- Attendance Tab -->
+            <div id="attendance" class="tab-content active p-6">
+                <h2 class="text-2xl font-bold mb-6 text-gray-800">เช็คชื่อนักเรียน</h2>
+                
+                <!-- Trip Selection -->
+                <div class="mb-6">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">เลือกการดูงาน</label>
+                    <select id="tripSelect" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500" onchange="loadStudentsForAttendance()">
+                        <option value="">-- เลือกการดูงาน --</option>
+                    </select>
+                </div>
+
+                <!-- Bus Filter -->
+                <div class="mb-6">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">กรองตามรถบัส</label>
+                    <div class="flex flex-wrap gap-2" id="busFilterContainer">
+                        <button class="bus-filter px-4 py-2 rounded-lg border border-gray-300 hover:bg-gray-50 active" onclick="filterByBus('all')" data-bus="all">
+                            ทั้งหมด
+                        </button>
+                        <button class="bus-filter px-4 py-2 rounded-lg border border-gray-300 hover:bg-gray-50" onclick="filterByBus('1')" data-bus="1">
+                            รถ 1
+                        </button>
+                        <button class="bus-filter px-4 py-2 rounded-lg border border-gray-300 hover:bg-gray-50" onclick="filterByBus('2')" data-bus="2">
+                            รถ 2
+                        </button>
+                        <button class="bus-filter px-4 py-2 rounded-lg border border-gray-300 hover:bg-gray-50" onclick="filterByBus('3')" data-bus="3">
+                            รถ 3
+                        </button>
+                        <button class="bus-filter px-4 py-2 rounded-lg border border-gray-300 hover:bg-gray-50" onclick="filterByBus('4')" data-bus="4">
+                            รถ 4
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Students List -->
+                <div id="studentsList" class="space-y-4 mb-6">
+                    <div class="text-center text-gray-500 py-8">
+                        เลือกการดูงานเพื่อแสดงรายชื่อนักเรียน
+                    </div>
+                </div>
+
+                <!-- Save Button -->
+                <div class="text-center">
+                    <button id="saveAttendanceBtn" class="bg-green-600 hover:bg-green-700 text-white px-8 py-3 rounded-lg font-medium disabled:opacity-50 disabled:cursor-not-allowed" onclick="saveAttendance()" disabled>
+                        💾 บันทึกการเช็คชื่อ
+                    </button>
+                </div>
+            </div>
+
+            <!-- Admin Login Modal -->
+            <div id="adminLoginModal" class="tab-content p-6" style="display: none;">
+                <div class="max-w-md mx-auto bg-white p-8 rounded-lg shadow-lg">
+                    <h2 class="text-2xl font-bold mb-6 text-center text-gray-800">เข้าสู่ระบบแอดมิน</h2>
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">ชื่อผู้ใช้</label>
+                            <input type="text" id="adminUsername" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="admin">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">รหัสผ่าน</label>
+                            <input type="password" id="adminPassword" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="admin123">
+                        </div>
+                        <div class="flex gap-4">
+                            <button class="flex-1 bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium" onclick="adminLogin()">
+                                เข้าสู่ระบบ
+                            </button>
+                            <button class="flex-1 bg-gray-600 hover:bg-gray-700 text-white px-6 py-3 rounded-lg font-medium" onclick="showTab('attendance')">
+                                ยกเลิก
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Admin Tab -->
+            <div id="admin" class="tab-content p-6">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-bold text-gray-800">แอดมิน</h2>
+                    <button class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg font-medium" onclick="adminLogout()">
+                        ออกจากระบบ
+                    </button>
+                </div>
+                
+                <!-- Admin Sub-tabs -->
+                <div class="bg-gray-50 rounded-lg mb-6">
+                    <div class="flex border-b">
+                        <button class="admin-tab-button px-6 py-3 font-medium text-gray-600 hover:text-blue-600 border-b-2 border-transparent hover:border-blue-600 active" onclick="showAdminTab('trips')">
+                            🚌 จัดการการดูงาน
+                        </button>
+                        <button class="admin-tab-button px-6 py-3 font-medium text-gray-600 hover:text-blue-600 border-b-2 border-transparent hover:border-blue-600" onclick="showAdminTab('students')">
+                            👥 จัดการนักเรียน
+                        </button>
+                        <button class="admin-tab-button px-6 py-3 font-medium text-gray-600 hover:text-blue-600 border-b-2 border-transparent hover:border-blue-600" onclick="showAdminTab('courses')">
+                            📚 จัดการหลักสูตร
+                        </button>
+                    </div>
+
+                    <!-- Trips Management -->
+                    <div id="adminTrips" class="admin-tab-content active p-6">
+                        <h3 class="text-xl font-bold mb-6 text-gray-800">จัดการการดูงาน</h3>
+                        
+                        <!-- Add Trip Form -->
+                        <div class="bg-white p-6 rounded-lg mb-6 shadow">
+                            <h4 class="text-lg font-semibold mb-4">เพิ่มการดูงานใหม่</h4>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">ชื่อการดูงาน</label>
+                                    <input type="text" id="tripName" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="เช่น ดูงานโรงงานผลิตอาหาร">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">วันที่เริ่ม</label>
+                                    <input type="date" id="tripStartDate" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">วันที่สิ้นสุด</label>
+                                    <input type="date" id="tripEndDate" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                                </div>
+                            </div>
+                            <div class="mt-4">
+                                <label class="block text-sm font-medium text-gray-700 mb-2">หลักสูตรที่เข้าร่วม</label>
+                                <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
+                                    <label class="flex items-center">
+                                        <input type="checkbox" value="สธท." class="mr-2 course-checkbox">
+                                        <span>สธท.</span>
+                                    </label>
+                                    <label class="flex items-center">
+                                        <input type="checkbox" value="นอส.บก.ทท." class="mr-2 course-checkbox">
+                                        <span>นอส.บก.ทท.</span>
+                                    </label>
+                                    <label class="flex items-center">
+                                        <input type="checkbox" value="สธร." class="mr-2 course-checkbox">
+                                        <span>สธร.</span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="mt-6">
+                                <button class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium" onclick="addTrip()">
+                                    ➕ เพิ่มการดูงาน
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Trips List -->
+                        <div>
+                            <h4 class="text-lg font-semibold mb-4">รายการการดูงาน</h4>
+                            <div id="tripsList" class="space-y-4">
+                                <div class="text-center text-gray-500 py-8">
+                                    <div class="loading mx-auto mb-2"></div>
+                                    กำลังโหลดข้อมูล...
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Students Management -->
+                    <div id="adminStudents" class="admin-tab-content p-6">
+                        <h3 class="text-xl font-bold mb-6 text-gray-800">จัดการนักเรียน</h3>
+                        
+                        <!-- Import Excel -->
+                        <div class="bg-white p-6 rounded-lg mb-6 shadow">
+                            <h4 class="text-lg font-semibold mb-4">นำเข้าข้อมูลจาก Excel</h4>
+                            <div class="flex gap-4 mb-4">
+                                <button class="bg-green-600 hover:bg-green-700 text-white px-6 py-3 rounded-lg font-medium" onclick="downloadTemplate()">
+                                    📥 ดาวน์โหลดแบบฟอร์ม
+                                </button>
+                                <input type="file" id="excelFile" accept=".xlsx,.xls" class="hidden" onchange="importExcel()">
+                                <button class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium" onclick="document.getElementById('excelFile').click()">
+                                    📤 นำเข้าไฟล์ Excel
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <!-- Add Student Form -->
+                        <div class="bg-white p-6 rounded-lg mb-6 shadow">
+                            <h4 class="text-lg font-semibold mb-4">เพิ่มนักเรียนใหม่</h4>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">ชื่อ-นามสกุล</label>
+                                    <input type="text" id="studentName" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="เช่น นายสมชาย ใจดี">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">เบอร์โทรศัพท์</label>
+                                    <input type="tel" id="studentPhone" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="เช่น 081-234-5678">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">หลักสูตร</label>
+                                    <select id="studentCourse" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500" onchange="updateBusOptions()">
+                                        <option value="">-- เลือกหลักสูตร --</option>
+                                        <option value="สธท.">สธท.</option>
+                                        <option value="นอส.บก.ทท.">นอส.บก.ทท.</option>
+                                        <option value="สธร.">สธร.</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">หมายเลขรถบัส</label>
+                                    <select id="studentBus" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                                        <option value="1">รถบัสคันที่ 1</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="mt-6">
+                                <button class="bg-green-600 hover:bg-green-700 text-white px-6 py-3 rounded-lg font-medium" onclick="addStudent()">
+                                    ➕ เพิ่มนักเรียน
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Students List -->
+                        <div>
+                            <h4 class="text-lg font-semibold mb-4">รายชื่อนักเรียน</h4>
+                            <div id="studentsListManage" class="space-y-4">
+                                <div class="text-center text-gray-500 py-8">
+                                    <div class="loading mx-auto mb-2"></div>
+                                    กำลังโหลดข้อมูล...
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Course Management -->
+                    <div id="adminCourses" class="admin-tab-content p-6">
+                        <h3 class="text-xl font-bold mb-6 text-gray-800">จัดการหลักสูตร</h3>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <!-- สธท. -->
+                            <div class="bg-white p-6 rounded-lg shadow">
+                                <div class="text-center mb-4">
+                                    <div class="w-24 h-24 mx-auto mb-3 bg-blue-100 rounded-full flex items-center justify-center overflow-hidden">
+                                        <img id="courseImage-สธท." src="" alt="รูปหลักสูตร สธท." class="w-full h-full object-cover hidden">
+                                        <span id="courseIcon-สธท." class="text-3xl text-blue-600">🎓</span>
+                                    </div>
+                                    <input type="file" id="imageUpload-สธท." accept="image/jpeg,image/png,image/jpg" class="hidden" onchange="uploadCourseImage('สธท.')">
+                                    <button class="text-sm bg-blue-100 hover:bg-blue-200 text-blue-600 px-3 py-1 rounded" onclick="document.getElementById('imageUpload-สธท.').click()">
+                                        📷 เปลี่ยนรูป
+                                    </button>
+                                </div>
+                                <h4 class="text-lg font-semibold mb-4 text-blue-600 text-center">สธท.</h4>
+                                <p class="text-sm text-gray-600 mb-4 text-center">รถบัส: 4 คัน</p>
+                                <div class="space-y-2">
+                                    <input type="text" id="versionInput-สธท." placeholder="เพิ่มเลขรุ่น เช่น รุ่น 65" class="w-full p-2 border border-gray-300 rounded">
+                                    <button class="w-full bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded text-sm" onclick="addCourseVersion('สธท.')">เพิ่มรุ่น</button>
+                                </div>
+                                <div class="mt-4">
+                                    <h5 class="font-medium mb-2">รุ่นที่มีอยู่:</h5>
+                                    <div id="courseVersions-สธท." class="space-y-1">
+                                        <span class="inline-block bg-blue-100 text-blue-800 px-2 py-1 rounded text-sm">รุ่น 66 <button onclick="removeCourseVersion('สธท.', 'รุ่น 66')" class="ml-1 text-red-600 hover:text-red-800">×</button></span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- นอส.บก.ทท. -->
+                            <div class="bg-white p-6 rounded-lg shadow">
+                                <div class="text-center mb-4">
+                                    <div class="w-24 h-24 mx-auto mb-3 bg-green-100 rounded-full flex items-center justify-center overflow-hidden">
+                                        <img id="courseImage-นอส.บก.ทท." src="" alt="รูปหลักสูตร นอส.บก.ทท." class="w-full h-full object-cover hidden">
+                                        <span id="courseIcon-นอส.บก.ทท." class="text-3xl text-green-600">🎖️</span>
+                                    </div>
+                                    <input type="file" id="imageUpload-นอส.บก.ทท." accept="image/jpeg,image/png,image/jpg" class="hidden" onchange="uploadCourseImage('นอส.บก.ทท.')">
+                                    <button class="text-sm bg-green-100 hover:bg-green-200 text-green-600 px-3 py-1 rounded" onclick="document.getElementById('imageUpload-นอส.บก.ทท.').click()">
+                                        📷 เปลี่ยนรูป
+                                    </button>
+                                </div>
+                                <h4 class="text-lg font-semibold mb-4 text-green-600 text-center">นอส.บก.ทท.</h4>
+                                <p class="text-sm text-gray-600 mb-4 text-center">รถบัส: 3 คัน</p>
+                                <div class="space-y-2">
+                                    <input type="text" id="versionInput-นอส.บก.ทท." placeholder="เพิ่มเลขรุ่น เช่น รุ่น 65" class="w-full p-2 border border-gray-300 rounded">
+                                    <button class="w-full bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded text-sm" onclick="addCourseVersion('นอส.บก.ทท.')">เพิ่มรุ่น</button>
+                                </div>
+                                <div class="mt-4">
+                                    <h5 class="font-medium mb-2">รุ่นที่มีอยู่:</h5>
+                                    <div id="courseVersions-นอส.บก.ทท." class="space-y-1">
+                                        <span class="inline-block bg-green-100 text-green-800 px-2 py-1 rounded text-sm">รุ่น 66 <button onclick="removeCourseVersion('นอส.บก.ทท.', 'รุ่น 66')" class="ml-1 text-red-600 hover:text-red-800">×</button></span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- สธร. -->
+                            <div class="bg-white p-6 rounded-lg shadow">
+                                <div class="text-center mb-4">
+                                    <div class="w-24 h-24 mx-auto mb-3 bg-orange-100 rounded-full flex items-center justify-center overflow-hidden">
+                                        <img id="courseImage-สธร." src="" alt="รูปหลักสูตร สธร." class="w-full h-full object-cover hidden">
+                                        <span id="courseIcon-สธร." class="text-3xl text-orange-600">🏛️</span>
+                                    </div>
+                                    <input type="file" id="imageUpload-สธร." accept="image/jpeg,image/png,image/jpg" class="hidden" onchange="uploadCourseImage('สธร.')">
+                                    <button class="text-sm bg-orange-100 hover:bg-orange-200 text-orange-600 px-3 py-1 rounded" onclick="document.getElementById('imageUpload-สธร.').click()">
+                                        📷 เปลี่ยนรูป
+                                    </button>
+                                </div>
+                                <h4 class="text-lg font-semibold mb-4 text-orange-600 text-center">สธร.</h4>
+                                <p class="text-sm text-gray-600 mb-4 text-center">รถบัส: 2 คัน</p>
+                                <div class="space-y-2">
+                                    <input type="text" id="versionInput-สธร." placeholder="เพิ่มเลขรุ่น เช่น รุ่น 65" class="w-full p-2 border border-gray-300 rounded">
+                                    <button class="w-full bg-orange-600 hover:bg-orange-700 text-white px-4 py-2 rounded text-sm" onclick="addCourseVersion('สธร.')">เพิ่มรุ่น</button>
+                                </div>
+                                <div class="mt-4">
+                                    <h5 class="font-medium mb-2">รุ่นที่มีอยู่:</h5>
+                                    <div id="courseVersions-สธร." class="space-y-1">
+                                        <span class="inline-block bg-orange-100 text-orange-800 px-2 py-1 rounded text-sm">รุ่น 66 <button onclick="removeCourseVersion('สธร.', 'รุ่น 66')" class="ml-1 text-red-600 hover:text-red-800">×</button></span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Trips Management Tab (Hidden) -->
+            <div id="trips" class="tab-content p-6" style="display: none;">
+                <h2 class="text-2xl font-bold mb-6 text-gray-800">จัดการการดูงาน</h2>
+                
+                <!-- Add Trip Form -->
+                <div class="bg-gray-50 p-6 rounded-lg mb-6">
+                    <h3 class="text-lg font-semibold mb-4">เพิ่มการดูงานใหม่</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">รหัสการดูงาน</label>
+                            <input type="text" id="tripId" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="เช่น T001">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">ชื่อการดูงาน</label>
+                            <input type="text" id="tripName" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="เช่น ดูงานโรงงานผลิตอาหาร">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">วันที่เริ่ม</label>
+                            <input type="date" id="tripStartDate" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">วันที่สิ้นสุด</label>
+                            <input type="date" id="tripEndDate" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                        </div>
+                    </div>
+                    <div class="mt-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">หลักสูตรที่เข้าร่วม</label>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
+                            <label class="flex items-center">
+                                <input type="checkbox" value="สธท." class="mr-2 course-checkbox">
+                                <span>สธท.</span>
+                            </label>
+                            <label class="flex items-center">
+                                <input type="checkbox" value="นอส.บก.ทท." class="mr-2 course-checkbox">
+                                <span>นอส.บก.ทท.</span>
+                            </label>
+                            <label class="flex items-center">
+                                <input type="checkbox" value="สธร." class="mr-2 course-checkbox">
+                                <span>สธร.</span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="mt-6">
+                        <button class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium" onclick="addTrip()">
+                            ➕ เพิ่มการดูงาน
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Trips List -->
+                <div>
+                    <h3 class="text-lg font-semibold mb-4">รายการการดูงาน</h3>
+                    <div id="tripsList" class="space-y-4">
+                        <div class="text-center text-gray-500 py-8">
+                            <div class="loading mx-auto mb-2"></div>
+                            กำลังโหลดข้อมูล...
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Students Management Tab -->
+            <div id="students" class="tab-content p-6">
+                <h2 class="text-2xl font-bold mb-6 text-gray-800">จัดการนักเรียน</h2>
+                
+                <!-- Add Student Form -->
+                <div class="bg-gray-50 p-6 rounded-lg mb-6">
+                    <h3 class="text-lg font-semibold mb-4">เพิ่มนักเรียนใหม่</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">รหัสนักเรียน</label>
+                            <input type="text" id="studentId" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="เช่น 66123456">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">ชื่อ-นามสกุล</label>
+                            <input type="text" id="studentName" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="เช่น นายสมชาย ใจดี">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">เบอร์โทรศัพท์</label>
+                            <input type="tel" id="studentPhone" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="เช่น 081-234-5678">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">หลักสูตร</label>
+                            <select id="studentCourse" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                                <option value="">-- เลือกหลักสูตร --</option>
+                                <option value="ปวช">ปวช</option>
+                                <option value="ปวส">ปวส</option>
+                                <option value="ปริญญาตรี">ปริญญาตรี</option>
+                                <option value="ปริญญาโท">ปริญญาโท</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">หมายเลขรถบัส</label>
+                            <select id="studentBus" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                                <option value="1">รถ 1</option>
+                                <option value="2">รถ 2</option>
+                                <option value="3">รถ 3</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mt-6">
+                        <button class="bg-green-600 hover:bg-green-700 text-white px-6 py-3 rounded-lg font-medium" onclick="addStudent()">
+                            ➕ เพิ่มนักเรียน
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Students List -->
+                <div>
+                    <h3 class="text-lg font-semibold mb-4">รายชื่อนักเรียน</h3>
+                    <div id="studentsListManage" class="space-y-4">
+                        <div class="text-center text-gray-500 py-8">
+                            <div class="loading mx-auto mb-2"></div>
+                            กำลังโหลดข้อมูล...
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Reports Tab -->
+            <div id="reports" class="tab-content p-6">
+                <h2 class="text-2xl font-bold mb-6 text-gray-800">รายงานและสถิติ</h2>
+                
+                <!-- Export Reports -->
+                <div class="bg-purple-50 p-6 rounded-lg mb-6">
+                    <h3 class="text-lg font-semibold mb-4">ส่งออกรายงาน</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">เลือกการดูงาน</label>
+                            <select id="reportTripSelect" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500">
+                                <option value="">-- เลือกการดูงาน --</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">เลือกหลักสูตร</label>
+                            <select id="reportCourseSelect" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500">
+                                <option value="">-- ทุกหลักสูตร --</option>
+                                <option value="สธท.">สธท.</option>
+                                <option value="นอส.บก.ทท.">นอส.บก.ทท.</option>
+                                <option value="สธร.">สธร.</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">รูปแบบไฟล์</label>
+                            <select id="reportFormat" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500">
+                                <option value="excel">Excel (.xlsx)</option>
+                                <option value="pdf">PDF (.pdf)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="flex gap-4">
+                        <button class="bg-purple-600 hover:bg-purple-700 text-white px-6 py-3 rounded-lg font-medium" onclick="exportReport()">
+                            📊 ส่งออกรายงาน
+                        </button>
+                        <button class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-lg font-medium" onclick="exportSummaryReport()">
+                            📈 ส่งออกสรุปรายงาน
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- System Status -->
+                <div class="bg-blue-50 p-6 rounded-lg mb-6">
+                    <h3 class="text-lg font-semibold mb-4">สถานะระบบ</h3>
+                    <div class="bg-green-100 text-green-800 p-4 rounded-lg">
+                        ✅ ระบบทำงานในโหมดออฟไลน์ด้วยข้อมูลตัวอย่าง<br>
+                        <small>เหมาะสำหรับการทดสอบและสาธิต</small>
+                    </div>
+                </div>
+
+                <!-- Google Sheets Link -->
+                <div class="bg-green-50 p-6 rounded-lg mb-6">
+                    <h3 class="text-lg font-semibold mb-4">Google Sheets</h3>
+                    <p class="text-gray-600 mb-4">ดูข้อมูลทั้งหมดใน Google Sheets</p>
+                    <a href="#" id="sheetsLink" target="_blank" class="bg-green-600 hover:bg-green-700 text-white px-6 py-3 rounded-lg font-medium inline-block">
+                        📊 เปิด Google Sheets (ตั้งค่าหลังจากสร้าง Sheets)
+                    </a>
+                    <p class="text-sm text-gray-500 mt-2">หลังจากสร้าง Google Sheets แล้ว ให้แก้ไข SPREADSHEET_ID ในโค้ด</p>
+                </div>
+
+                <!-- Statistics -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="bg-white p-6 rounded-lg shadow">
+                        <h4 class="text-lg font-semibold mb-2">การดูงานทั้งหมด</h4>
+                        <p class="text-3xl font-bold text-blue-600" id="totalTrips">-</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-lg shadow">
+                        <h4 class="text-lg font-semibold mb-2">นักเรียนทั้งหมด</h4>
+                        <p class="text-3xl font-bold text-green-600" id="totalStudents">-</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-lg shadow">
+                        <h4 class="text-lg font-semibold mb-2">การเช็คชื่อวันนี้</h4>
+                        <p class="text-3xl font-bold text-orange-600" id="todayAttendance">-</p>
+                    </div>
+                </div>
+
+                <!-- Course Statistics -->
+                <div class="mt-6">
+                    <h3 class="text-lg font-semibold mb-4">สถิติตามหลักสูตร</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div class="bg-white p-6 rounded-lg shadow border-l-4 border-blue-500">
+                            <h4 class="text-lg font-semibold mb-2 text-blue-600">สธท.</h4>
+                            <p class="text-2xl font-bold text-gray-800" id="courseStats-สธท.">0 คน</p>
+                            <p class="text-sm text-gray-600">รถบัส: 4 คัน</p>
+                        </div>
+                        <div class="bg-white p-6 rounded-lg shadow border-l-4 border-green-500">
+                            <h4 class="text-lg font-semibold mb-2 text-green-600">นอส.บก.ทท.</h4>
+                            <p class="text-2xl font-bold text-gray-800" id="courseStats-นอส.บก.ทท.">0 คน</p>
+                            <p class="text-sm text-gray-600">รถบัส: 3 คัน</p>
+                        </div>
+                        <div class="bg-white p-6 rounded-lg shadow border-l-4 border-orange-500">
+                            <h4 class="text-lg font-semibold mb-2 text-orange-600">สธร.</h4>
+                            <p class="text-2xl font-bold text-gray-800" id="courseStats-สธร.">0 คน</p>
+                            <p class="text-sm text-gray-600">รถบัส: 2 คัน</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Success/Error Messages -->
+    <div id="messageContainer" class="fixed top-4 right-4 z-50"></div>
+
+    <script>
+        // Configuration - ใส่ URL ของ Apps Script ที่คุณสร้างขึ้นใหม่
+        const API_URL = 'https://script.google.com/macros/s/AKfycbxoAWznPFgq1X-vrW_fgQ3TT5pJwOOzHl4opQOLMDoYNq7vnmw_3PiHok8s5C2og9ba/exec';
+        const SPREADSHEET_ID = '14V6GVVeElt7tYyOdmMubKMVnKUa9l8MsjxavrfatUXw';
+
+        // Global variables
+        let trips = [];
+        let students = [];
+        let currentAttendance = {};
+        let sampleMode = false;
+        let isAdminLoggedIn = false;
+        let courseVersions = {
+            'สธท.': ['รุ่น 66'],
+            'นอส.บก.ทท.': ['รุ่น 66'],
+            'สธร.': ['รุ่น 66']
+        };
+
+        // Bus configuration by course
+        const busConfig = {
+            'สธท.': 4,
+            'นอส.บก.ทท.': 3,
+            'สธร.': 2
+        };
+
+        // Sample data for offline mode
+        const sampleTrips = [
+            {
+                name: 'ดูงานโรงงานผลิตอาหาร ABC',
+                startDate: '2024-12-20',
+                endDate: '2024-12-20',
+                courses: ['สธท.', 'นอส.บก.ทท.']
+            },
+            {
+                name: 'ดูงานบริษัทเทคโนโลยี XYZ',
+                startDate: '2024-12-25',
+                endDate: '2024-12-25',
+                courses: ['สธร.']
+            }
+        ];
+
+        const sampleStudents = [
+            // สธท. - รถ 1
+            { name: 'นายสมชาย ใจดี', phone: '081-234-5678', course: 'สธท.', bus: 1 },
+            { name: 'นางสาวสมหญิง รักเรียน', phone: '082-345-6789', course: 'สธท.', bus: 1 },
+            { name: 'นายวิชาญ เก่งมาก', phone: '083-456-7890', course: 'สธท.', bus: 1 },
+            { name: 'นางสาวปิยะดา สวยงาม', phone: '084-567-8901', course: 'สธท.', bus: 1 },
+            
+            // สธท. - รถ 2
+            { name: 'นายธนากร ขยันเรียน', phone: '085-678-9012', course: 'สธท.', bus: 2 },
+            { name: 'นางสาวนิภา เฉลียวฉลาด', phone: '086-789-0123', course: 'สธท.', bus: 2 },
+            { name: 'นายกิตติ มานะดี', phone: '087-890-1234', course: 'สธท.', bus: 2 },
+            
+            // นอส.บก.ทท. - รถ 1
+            { name: 'นายอนุชา ตั้งใจเรียน', phone: '088-901-2345', course: 'นอส.บก.ทท.', bus: 1 },
+            { name: 'นางสาวสุดา ใฝ่เรียนรู้', phone: '089-012-3456', course: 'นอส.บก.ทท.', bus: 1 },
+            { name: 'นายประยุทธ์ มุ่งมั่น', phone: '090-123-4567', course: 'นอส.บก.ทท.', bus: 1 },
+            
+            // นอส.บก.ทท. - รถ 2
+            { name: 'นางสาวรัตนา ขยันขันแข็ง', phone: '091-234-5678', course: 'นอส.บก.ทท.', bus: 2 },
+            { name: 'นายสุรชัย ใจเด็ด', phone: '092-345-6789', course: 'นอส.บก.ทท.', bus: 2 },
+            
+            // สธร. - รถ 1
+            { name: 'นายชัยวัฒน์ ก้าวหน้า', phone: '093-456-7890', course: 'สธร.', bus: 1 },
+            { name: 'นางสาวพิมพ์ใจ สดใส', phone: '094-567-8901', course: 'สธร.', bus: 1 },
+            { name: 'นายเอกชัย ฝันใหญ่', phone: '095-678-9012', course: 'สธร.', bus: 1 },
+            
+            // สธร. - รถ 2
+            { name: 'นางสาวมาลี หวานใจ', phone: '096-789-0123', course: 'สธร.', bus: 2 },
+            { name: 'นายสมศักดิ์ เข้มแข็ง', phone: '097-890-1234', course: 'สธร.', bus: 2 }
+        ];
+
+        // Initialize app
+        document.addEventListener('DOMContentLoaded', function() {
+            loadInitialData();
+            initializeCourseVersions();
+            loadSavedCourseImages();
+        });
+
+        // Load initial data
+        async function loadInitialData() {
+            console.log('กำลังโหลดข้อมูลเริ่มต้น...');
+            showMessage('กำลังโหลดข้อมูลตัวอย่าง...', 'success');
+            
+            // Use sample data directly for better user experience in this environment
+            useSampleData();
+        }
+
+        // Use sample data when API fails
+        function useSampleData() {
+            console.log('ใช้ข้อมูลตัวอย่างสำหรับการทดสอบ');
+            sampleMode = true;
+            trips = [...sampleTrips];
+            students = [...sampleStudents];
+            renderTrips();
+            renderStudents();
+            populateTripSelect();
+            populateReportTripSelect();
+            updateStatistics();
+            
+            // Show success message after a short delay
+            setTimeout(() => {
+                showMessage('✅ ระบบพร้อมใช้งาน! ข้อมูลตัวอย่าง 17 คน โหลดเรียบร้อย', 'success');
+            }, 500);
+        }
+
+        // Tab management
+        function showTab(tabName) {
+            // Hide all tabs
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.remove('active');
+                tab.style.display = 'none';
+            });
+            document.querySelectorAll('.tab-button').forEach(btn => {
+                btn.classList.remove('active');
+            });
+
+            // Show selected tab
+            const targetTab = document.getElementById(tabName);
+            if (targetTab) {
+                targetTab.classList.add('active');
+                targetTab.style.display = 'block';
+            }
+            
+            // Update button state - find the correct button
+            const buttons = document.querySelectorAll('.tab-button');
+            buttons.forEach(btn => {
+                if ((tabName === 'attendance' && btn.textContent.includes('เช็คชื่อ')) ||
+                    (tabName === 'admin' && btn.textContent.includes('แอดมิน')) ||
+                    (tabName === 'reports' && btn.textContent.includes('รายงาน'))) {
+                    btn.classList.add('active');
+                }
+            });
+
+            // Load data for specific tabs
+            if (tabName === 'attendance') {
+                populateTripSelect();
+            } else if (tabName === 'reports') {
+                updateStatistics();
+                populateReportTripSelect();
+            } else if (tabName === 'admin') {
+                // Make sure admin sub-tabs are properly initialized
+                setTimeout(() => {
+                    if (!document.querySelector('.admin-tab-content.active')) {
+                        showAdminTab('trips');
+                    }
+                }, 100);
+            }
+        }
+
+        // Admin functions
+        function showAdminLogin() {
+            // Hide all tabs first
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            document.querySelectorAll('.tab-button').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            
+            // Show admin login modal
+            document.getElementById('adminLoginModal').style.display = 'block';
+            document.getElementById('adminLoginModal').classList.add('active');
+        }
+
+        function adminLogin() {
+            const username = document.getElementById('adminUsername').value;
+            const password = document.getElementById('adminPassword').value;
+            
+            if (username === 'admin' && password === 'admin123') {
+                isAdminLoggedIn = true;
+                document.getElementById('adminTab').style.display = 'block';
+                
+                // Clear login form
+                document.getElementById('adminUsername').value = '';
+                document.getElementById('adminPassword').value = '';
+                
+                // Show admin tab
+                showTab('admin');
+                showAdminTab('trips'); // Show trips management by default
+                
+                showMessage('เข้าสู่ระบบแอดมินสำเร็จ', 'success');
+            } else {
+                showMessage('ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง', 'error');
+            }
+        }
+
+        function adminLogout() {
+            isAdminLoggedIn = false;
+            document.getElementById('adminTab').style.display = 'none';
+            showTab('attendance');
+            showMessage('ออกจากระบบแอดมินแล้ว', 'success');
+        }
+
+        function showAdminTab(tabName) {
+            // Hide all admin tabs
+            document.querySelectorAll('.admin-tab-content').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            document.querySelectorAll('.admin-tab-button').forEach(btn => {
+                btn.classList.remove('active');
+            });
+
+            // Show selected admin tab
+            const targetTab = document.getElementById('admin' + tabName.charAt(0).toUpperCase() + tabName.slice(1));
+            if (targetTab) {
+                targetTab.classList.add('active');
+            }
+            
+            // Update button state
+            if (event && event.target) {
+                event.target.classList.add('active');
+            }
+            
+            // Load data for specific admin tabs
+            if (tabName === 'trips') {
+                renderTrips();
+            } else if (tabName === 'students') {
+                renderStudents();
+            }
+        }
+
+        // API calls
+        async function apiCall(action, data = {}) {
+            const params = new URLSearchParams({
+                action: action,
+                ...data
+            });
+
+            const response = await fetch(`${API_URL}?${params}`);
+            const result = await response.json();
+            
+            if (!result.success) {
+                throw new Error(result.message);
+            }
+            
+            return result.data;
+        }
+
+        // Load trips
+        async function loadTrips() {
+            try {
+                const data = await apiCall('getTrips');
+                trips = data || [];
+                renderTrips();
+                populateTripSelect();
+            } catch (error) {
+                console.error('Error loading trips:', error);
+                throw error;
+            }
+        }
+
+        // Load students
+        async function loadStudents() {
+            try {
+                const data = await apiCall('getStudents');
+                students = data || [];
+                renderStudents();
+            } catch (error) {
+                console.error('Error loading students:', error);
+                console.log('Using sample data mode');
+                sampleMode = true;
+                students = [...sampleStudents];
+                renderStudents();
+                throw error;
+            }
+        }
+
+        // Add trip
+        async function addTrip() {
+            const tripData = {
+                name: document.getElementById('tripName').value.trim(),
+                startDate: document.getElementById('tripStartDate').value,
+                endDate: document.getElementById('tripEndDate').value,
+                courses: Array.from(document.querySelectorAll('.course-checkbox:checked')).map(cb => cb.value)
+            };
+
+            // Validation
+            if (!tripData.name || !tripData.startDate || !tripData.endDate) {
+                showMessage('กรุณากรอกข้อมูลให้ครบถ้วน', 'error');
+                return;
+            }
+
+            if (tripData.courses.length === 0) {
+                showMessage('กรุณาเลือกหลักสูตรอย่างน้อย 1 หลักสูตร', 'error');
+                return;
+            }
+
+            try {
+                if (!sampleMode) {
+                    await apiCall('addTrip', { trip: JSON.stringify(tripData) });
+                }
+                
+                trips.push(tripData);
+                renderTrips();
+                populateTripSelect();
+                populateReportTripSelect();
+                
+                // Clear form
+                document.getElementById('tripName').value = '';
+                document.getElementById('tripStartDate').value = '';
+                document.getElementById('tripEndDate').value = '';
+                document.querySelectorAll('.course-checkbox').forEach(cb => cb.checked = false);
+                
+                showMessage('เพิ่มการดูงานเรียบร้อยแล้ว', 'success');
+                updateStatistics();
+            } catch (error) {
+                showMessage('เกิดข้อผิดพลาดในการเพิ่มการดูงาน: ' + error.message, 'error');
+            }
+        }
+
+        // Delete trip
+        function deleteTrip(index) {
+            if (confirm('คุณต้องการลบการดูงานนี้หรือไม่?')) {
+                trips.splice(index, 1);
+                renderTrips();
+                populateTripSelect();
+                populateReportTripSelect();
+                showMessage('ลบการดูงานเรียบร้อยแล้ว', 'success');
+                updateStatistics();
+            }
+        }
+
+        // Add student
+        async function addStudent() {
+            const studentData = {
+                name: document.getElementById('studentName').value.trim(),
+                phone: document.getElementById('studentPhone').value.trim(),
+                course: document.getElementById('studentCourse').value,
+                bus: parseInt(document.getElementById('studentBus').value)
+            };
+
+            // Validation
+            if (!studentData.name || !studentData.phone || !studentData.course) {
+                showMessage('กรุณากรอกข้อมูลให้ครบถ้วน', 'error');
+                return;
+            }
+
+            try {
+                if (!sampleMode) {
+                    await apiCall('addStudent', { student: JSON.stringify(studentData) });
+                }
+                
+                students.push(studentData);
+                renderStudents();
+                
+                // Clear form
+                document.getElementById('studentName').value = '';
+                document.getElementById('studentPhone').value = '';
+                document.getElementById('studentCourse').value = '';
+                document.getElementById('studentBus').value = '1';
+                
+                showMessage('เพิ่มนักเรียนเรียบร้อยแล้ว', 'success');
+                updateStatistics();
+            } catch (error) {
+                showMessage('เกิดข้อผิดพลาดในการเพิ่มนักเรียน: ' + error.message, 'error');
+            }
+        }
+
+        // Update bus options based on course
+        function updateBusOptions() {
+            const course = document.getElementById('studentCourse').value;
+            const busSelect = document.getElementById('studentBus');
+            
+            busSelect.innerHTML = '';
+            
+            if (course && busConfig[course]) {
+                for (let i = 1; i <= busConfig[course]; i++) {
+                    const option = document.createElement('option');
+                    option.value = i;
+                    option.textContent = `รถบัสคันที่ ${i}`;
+                    busSelect.appendChild(option);
+                }
+            }
+        }
+
+        // Excel import functions
+        function downloadTemplate() {
+            const csvContent = "data:text/csv;charset=utf-8," + 
+                "ชื่อ-นามสกุล,เบอร์โทรศัพท์,หลักสูตร,หมายเลขรถบัส\n" +
+                "นายสมชาย ใจดี,081-234-5678,สธท.,1\n" +
+                "นางสาวสมหญิง รักเรียน,082-345-6789,นอส.บก.ทท.,1\n" +
+                "นายวิชาญ เก่งมาก,083-456-7890,สธร.,2";
+            
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", "แบบฟอร์มนักเรียน.csv");
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            
+            showMessage('ดาวน์โหลดแบบฟอร์มเรียบร้อยแล้ว', 'success');
+        }
+
+        function importExcel() {
+            const file = document.getElementById('excelFile').files[0];
+            if (!file) return;
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const csv = e.target.result;
+                    const lines = csv.split('\n');
+                    let importCount = 0;
+                    
+                    // Skip header row
+                    for (let i = 1; i < lines.length; i++) {
+                        const line = lines[i].trim();
+                        if (!line) continue;
+                        
+                        const [name, phone, course, bus] = line.split(',');
+                        
+                        if (name && phone && course && bus) {
+                            const studentData = {
+                                name: name.trim(),
+                                phone: phone.trim(),
+                                course: course.trim(),
+                                bus: parseInt(bus.trim())
+                            };
+                            
+                            students.push(studentData);
+                            importCount++;
+                        }
+                    }
+                    
+                    renderStudents();
+                    updateStatistics();
+                    showMessage(`นำเข้าข้อมูลนักเรียนเรียบร้อยแล้ว ${importCount} คน`, 'success');
+                    
+                } catch (error) {
+                    showMessage('เกิดข้อผิดพลาดในการนำเข้าไฟล์: ' + error.message, 'error');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // Render trips
+        function renderTrips() {
+            const container = document.getElementById('tripsList');
+            
+            if (trips.length === 0) {
+                container.innerHTML = '<div class="text-center text-gray-500 py-8">ยังไม่มีการดูงาน</div>';
+                return;
+            }
+
+            container.innerHTML = trips.map((trip, index) => `
+                <div class="bg-white p-6 rounded-lg shadow border-l-4 border-blue-500">
+                    <div class="flex justify-between items-start">
+                        <div class="flex-1">
+                            <h4 class="text-lg font-semibold text-gray-800">${trip.name}</h4>
+                            <p class="text-gray-600">วันที่: ${formatDate(trip.startDate)} - ${formatDate(trip.endDate)}</p>
+                            <div class="mt-2">
+                                ${trip.courses.map(course => `<span class="course-badge course-${course.replace(/\./g, '\\.')}">${course}</span>`).join(' ')}
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <button class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded text-sm" onclick="deleteTrip(${index})">
+                                🗑️ ลบ
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Render students
+        function renderStudents() {
+            const container = document.getElementById('studentsListManage');
+            
+            if (students.length === 0) {
+                container.innerHTML = '<div class="text-center text-gray-500 py-8">ยังไม่มีนักเรียน</div>';
+                return;
+            }
+
+            container.innerHTML = students.map((student, index) => `
+                <div class="bg-white p-6 rounded-lg shadow border-l-4 border-green-500">
+                    <div class="flex justify-between items-start">
+                        <div class="flex-1">
+                            <h4 class="text-lg font-semibold text-gray-800">${student.name}</h4>
+                            <p class="text-gray-600">เบอร์โทร: <a href="tel:${student.phone}" class="text-blue-600 hover:underline">${student.phone}</a></p>
+                            <div class="mt-2 flex items-center gap-4">
+                                <span class="course-badge course-${student.course.replace(/\./g, '\\.')}">${student.course}</span>
+                                <span class="text-sm text-gray-600">🚌 รถ ${student.bus}</span>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <button class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded text-sm" onclick="deleteStudent(${index})">
+                                🗑️ ลบ
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Delete student
+        function deleteStudent(index) {
+            if (confirm('คุณต้องการลบนักเรียนคนนี้หรือไม่?')) {
+                students.splice(index, 1);
+                renderStudents();
+                showMessage('ลบนักเรียนเรียบร้อยแล้ว', 'success');
+                updateStatistics();
+            }
+        }
+
+        // Populate trip select
+        function populateTripSelect() {
+            const select = document.getElementById('tripSelect');
+            select.innerHTML = '<option value="">-- เลือกการดูงาน --</option>';
+            
+            trips.forEach((trip, index) => {
+                const option = document.createElement('option');
+                option.value = index;
+                option.textContent = `${trip.name} (${formatDate(trip.startDate)})`;
+                select.appendChild(option);
+            });
+        }
+
+        // Populate report trip select
+        function populateReportTripSelect() {
+            const select = document.getElementById('reportTripSelect');
+            select.innerHTML = '<option value="">-- เลือกการดูงาน --</option>';
+            
+            trips.forEach((trip, index) => {
+                const option = document.createElement('option');
+                option.value = index;
+                option.textContent = `${trip.name} (${formatDate(trip.startDate)})`;
+                select.appendChild(option);
+            });
+        }
+
+        // Load students for attendance
+        function loadStudentsForAttendance() {
+            const tripIndex = document.getElementById('tripSelect').value;
+            const container = document.getElementById('studentsList');
+            
+            if (!tripIndex) {
+                container.innerHTML = '<div class="text-center text-gray-500 py-8">เลือกการดูงานเพื่อแสดงรายชื่อนักเรียน</div>';
+                document.getElementById('saveAttendanceBtn').disabled = true;
+                updateBusFilters([]);
+                return;
+            }
+
+            const trip = trips[tripIndex];
+            if (!trip) {
+                container.innerHTML = '<div class="text-center text-gray-500 py-8">ไม่พบข้อมูลการดูงาน</div>';
+                updateBusFilters([]);
+                return;
+            }
+
+            console.log('Trip courses:', trip.courses);
+            console.log('Available students:', students.map(s => s.course));
+
+            // Filter students by course - make sure we're matching exactly
+            const eligibleStudents = students.filter(student => {
+                const isEligible = trip.courses.includes(student.course);
+                console.log(`Student ${student.name} (${student.course}): ${isEligible ? 'eligible' : 'not eligible'}`);
+                return isEligible;
+            });
+
+            console.log('Eligible students:', eligibleStudents.length);
+
+            if (eligibleStudents.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center text-gray-500 py-8">
+                        <p>ไม่มีนักเรียนในหลักสูตรที่เลือก</p>
+                        <p class="text-sm mt-2">หลักสูตรที่เลือก: ${trip.courses.join(', ')}</p>
+                        <p class="text-sm">หลักสูตรที่มีนักเรียน: ${[...new Set(students.map(s => s.course))].join(', ')}</p>
+                    </div>
+                `;
+                updateBusFilters([]);
+                return;
+            }
+
+            renderAttendanceList(eligibleStudents);
+            updateBusFilters(eligibleStudents);
+            document.getElementById('saveAttendanceBtn').disabled = false;
+        }
+
+        // Render attendance list
+        function renderAttendanceList(studentsList) {
+            const container = document.getElementById('studentsList');
+            
+            container.innerHTML = studentsList.map((student, index) => `
+                <div class="student-card bg-white p-4 rounded-lg shadow border" data-student-index="${index}" data-bus="${student.bus}">
+                    <div class="flex justify-between items-center">
+                        <div class="flex-1">
+                            <h4 class="font-semibold text-gray-800">${student.name}</h4>
+                            <p class="text-sm text-gray-600">เบอร์: <a href="tel:${student.phone}" class="text-blue-600 hover:underline">${student.phone}</a></p>
+                            <div class="mt-1 flex items-center gap-2">
+                                <span class="course-badge course-${student.course.replace(/\./g, '\\.')}">${student.course}</span>
+                                <span class="text-sm text-gray-600">🚌 รถ ${student.bus}</span>
+                            </div>
+                        </div>
+                        <div class="flex gap-2">
+                            <button class="attendance-btn bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded text-sm" 
+                                    onclick="markAttendance(${index}, 'present')" data-status="present">
+                                ✓ มา
+                            </button>
+                            <button class="attendance-btn bg-yellow-500 hover:bg-yellow-600 text-white px-4 py-2 rounded text-sm" 
+                                    onclick="markAttendanceWithReason(${index}, 'leave')" data-status="leave">
+                                📝 ลากิจ
+                            </button>
+                            <button class="attendance-btn bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded text-sm" 
+                                    onclick="markAttendanceWithReason(${index}, 'official')" data-status="official">
+                                🏛️ ราชการ
+                            </button>
+                        </div>
+                    </div>
+                    <div class="mt-2">
+                        <input type="text" placeholder="หมายเหตุ (ถ้ามี)" 
+                               class="w-full p-2 border border-gray-300 rounded text-sm note-input" 
+                               data-student-index="${index}">
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Mark attendance
+        function markAttendance(studentIndex, status) {
+            const card = document.querySelector(`[data-student-index="${studentIndex}"]`);
+            const noteInput = card.querySelector('.note-input');
+            
+            // Update visual state
+            card.className = `student-card bg-white p-4 rounded-lg shadow border ${status}`;
+            
+            // Update button states
+            card.querySelectorAll('.attendance-btn').forEach(btn => {
+                btn.classList.remove('ring-2', 'ring-offset-2');
+                if (btn.dataset.status === status) {
+                    btn.classList.add('ring-2', 'ring-offset-2', 'ring-gray-400');
+                }
+            });
+            
+            // Store attendance data
+            currentAttendance[studentIndex] = {
+                status: status,
+                note: noteInput.value,
+                timestamp: new Date().toISOString()
+            };
+        }
+
+        // Mark attendance with reason (for leave and official)
+        function markAttendanceWithReason(studentIndex, status) {
+            const statusText = status === 'leave' ? 'ลากิจ' : 'ราชการ';
+            
+            // Create modal for reason input
+            const modal = document.createElement('div');
+            modal.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50';
+            modal.innerHTML = `
+                <div class="bg-white p-6 rounded-lg shadow-lg max-w-md w-full mx-4">
+                    <h3 class="text-lg font-semibold mb-4">กรอกเหตุผลการ${statusText}</h3>
+                    <textarea id="reasonInput" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500" 
+                              rows="3" placeholder="กรุณากรอกเหตุผล..."></textarea>
+                    <div class="flex gap-4 mt-4">
+                        <button class="flex-1 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg" onclick="confirmReason(${studentIndex}, '${status}')">
+                            ยืนยัน
+                        </button>
+                        <button class="flex-1 bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-lg" onclick="cancelReason()">
+                            ยกเลิก
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            document.body.appendChild(modal);
+            document.getElementById('reasonInput').focus();
+        }
+        
+        // Confirm reason input
+        function confirmReason(studentIndex, status) {
+            const reason = document.getElementById('reasonInput').value.trim();
+            
+            if (!reason) {
+                showMessage('กรุณากรอกเหตุผล', 'error');
+                return;
+            }
+            
+            const card = document.querySelector(`[data-student-index="${studentIndex}"]`);
+            const noteInput = card.querySelector('.note-input');
+            
+            // Set the reason in note input
+            noteInput.value = reason;
+            
+            // Update visual state
+            card.className = `student-card bg-white p-4 rounded-lg shadow border ${status}`;
+            
+            // Update button states
+            card.querySelectorAll('.attendance-btn').forEach(btn => {
+                btn.classList.remove('ring-2', 'ring-offset-2');
+                if (btn.dataset.status === status) {
+                    btn.classList.add('ring-2', 'ring-offset-2', 'ring-gray-400');
+                }
+            });
+            
+            // Store attendance data
+            currentAttendance[studentIndex] = {
+                status: status,
+                note: reason,
+                timestamp: new Date().toISOString()
+            };
+            
+            // Remove modal
+            cancelReason();
+        }
+        
+        // Cancel reason input
+        function cancelReason() {
+            const modal = document.querySelector('.fixed.inset-0');
+            if (modal) {
+                modal.remove();
+            }
+        }
+
+        // Update bus filters based on eligible students
+        function updateBusFilters(eligibleStudents) {
+            const container = document.getElementById('busFilterContainer');
+            
+            if (eligibleStudents.length === 0) {
+                container.innerHTML = `
+                    <button class="bus-filter px-4 py-2 rounded-lg border border-gray-300 hover:bg-gray-50 active" onclick="filterByBus('all')" data-bus="all">
+                        ทั้งหมด
+                    </button>
+                `;
+                return;
+            }
+
+            // Group students by course and bus
+            const busGroups = {};
+            eligibleStudents.forEach(student => {
+                const key = `${student.course}-${student.bus}`;
+                if (!busGroups[key]) {
+                    busGroups[key] = {
+                        course: student.course,
+                        bus: student.bus,
+                        count: 0
+                    };
+                }
+                busGroups[key].count++;
+            });
+
+            // Create filter buttons
+            let filterButtons = `
+                <button class="bus-filter px-4 py-2 rounded-lg border border-gray-300 hover:bg-gray-50 active" onclick="filterByBus('all')" data-bus="all">
+                    ทั้งหมด (${eligibleStudents.length})
+                </button>
+            `;
+
+            // Add course filters
+            const courses = [...new Set(eligibleStudents.map(s => s.course))];
+            courses.forEach(course => {
+                const courseStudents = eligibleStudents.filter(s => s.course === course);
+                filterButtons += `
+                    <button class="bus-filter px-4 py-2 rounded-lg border border-gray-300 hover:bg-gray-50" onclick="filterByCourse('${course}')" data-course="${course}">
+                        ${course} (${courseStudents.length})
+                    </button>
+                `;
+            });
+
+            // Add individual bus filters with course names
+            Object.values(busGroups).sort((a, b) => {
+                if (a.course !== b.course) return a.course.localeCompare(b.course);
+                return a.bus - b.bus;
+            }).forEach(group => {
+                filterButtons += `
+                    <button class="bus-filter px-4 py-2 rounded-lg border border-gray-300 hover:bg-gray-50" onclick="filterByBus('${group.bus}', '${group.course}')" data-bus="${group.bus}" data-course="${group.course}">
+                        รถบัสคันที่ ${group.bus} (${group.course}) - ${group.count} คน
+                    </button>
+                `;
+            });
+
+            container.innerHTML = filterButtons;
+        }
+
+        // Filter by course
+        function filterByCourse(course) {
+            // Update button states
+            document.querySelectorAll('.bus-filter').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            document.querySelector(`[data-course="${course}"]`).classList.add('active');
+            
+            // Filter students
+            const studentCards = document.querySelectorAll('.student-card');
+            studentCards.forEach(card => {
+                const studentCourse = card.querySelector('.course-badge').textContent;
+                if (studentCourse === course) {
+                    card.style.display = 'block';
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+        }
+
+        // Filter by bus
+        function filterByBus(busNumber, course = null) {
+            // Update button states
+            document.querySelectorAll('.bus-filter').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            
+            if (course) {
+                document.querySelector(`[data-bus="${busNumber}"][data-course="${course}"]`).classList.add('active');
+            } else {
+                document.querySelector(`[data-bus="${busNumber}"]`).classList.add('active');
+            }
+            
+            // Filter students
+            const studentCards = document.querySelectorAll('.student-card');
+            studentCards.forEach(card => {
+                if (busNumber === 'all') {
+                    card.style.display = 'block';
+                } else {
+                    const studentBus = card.dataset.bus;
+                    const studentCourse = card.querySelector('.course-badge').textContent;
+                    
+                    if (course) {
+                        // Filter by specific bus and course
+                        if (studentBus === busNumber && studentCourse === course) {
+                            card.style.display = 'block';
+                        } else {
+                            card.style.display = 'none';
+                        }
+                    } else {
+                        // Filter by bus number only
+                        if (studentBus === busNumber) {
+                            card.style.display = 'block';
+                        } else {
+                            card.style.display = 'none';
+                        }
+                    }
+                }
+            });
+        }
+
+        // Save attendance
+        async function saveAttendance() {
+            const tripIndex = document.getElementById('tripSelect').value;
+            if (!tripIndex) {
+                showMessage('กรุณาเลือกการดูงาน', 'error');
+                return;
+            }
+
+            const trip = trips[tripIndex];
+            if (!trip) {
+                showMessage('ไม่พบข้อมูลการดูงาน', 'error');
+                return;
+            }
+
+            // Get eligible students for this trip
+            const eligibleStudents = students.filter(student => 
+                trip.courses.includes(student.course)
+            );
+
+            // Collect attendance data
+            const attendanceData = [];
+            const timestamp = new Date().toLocaleString('th-TH');
+            
+            Object.keys(currentAttendance).forEach(studentIndex => {
+                const student = eligibleStudents[studentIndex];
+                const attendance = currentAttendance[studentIndex];
+                
+                if (student && attendance) {
+                    const statusText = attendance.status === 'present' ? 'มา' : 
+                                    attendance.status === 'leave' ? 'ลากิจ' : 
+                                    attendance.status === 'official' ? 'ราชการ' : 'ขาด';
+                    
+                    attendanceData.push([
+                        timestamp,
+                        trip.name,
+                        student.name,
+                        student.phone,
+                        student.course,
+                        student.bus,
+                        statusText,
+                        attendance.note || ''
+                    ]);
+                }
+            });
+
+            if (attendanceData.length === 0) {
+                showMessage('กรุณาเช็คชื่อนักเรียนอย่างน้อย 1 คน', 'error');
+                return;
+            }
+
+            try {
+                if (!sampleMode) {
+                    await apiCall('saveAttendance', { 
+                        attendanceData: JSON.stringify(attendanceData) 
+                    });
+                }
+                
+                showMessage(`บันทึกการเช็คชื่อเรียบร้อยแล้ว (${attendanceData.length} คน)`, 'success');
+                
+                // Reset attendance
+                currentAttendance = {};
+                loadStudentsForAttendance();
+                updateStatistics();
+                
+            } catch (error) {
+                showMessage('เกิดข้อผิดพลาดในการบันทึก: ' + error.message, 'error');
+            }
+        }
+
+
+
+        // Export report
+        async function exportReport() {
+            const tripIndex = document.getElementById('reportTripSelect').value;
+            const course = document.getElementById('reportCourseSelect').value;
+            const format = document.getElementById('reportFormat').value;
+            
+            if (!tripIndex) {
+                showMessage('กรุณาเลือกการดูงาน', 'error');
+                return;
+            }
+            
+            const trip = trips[tripIndex];
+            if (!trip) {
+                showMessage('ไม่พบข้อมูลการดูงาน', 'error');
+                return;
+            }
+            
+            // Filter students by course if specified
+            let reportStudents = students.filter(student => 
+                trip.courses.includes(student.course)
+            );
+            
+            if (course) {
+                reportStudents = reportStudents.filter(student => student.course === course);
+            }
+            
+            if (format === 'excel') {
+                exportToExcel(trip, reportStudents);
+            } else {
+                exportToPDF(trip, reportStudents);
+            }
+        }
+
+        // Export summary report
+        async function exportSummaryReport() {
+            const format = document.getElementById('reportFormat').value;
+            
+            // Create summary data
+            const summaryData = {
+                totalTrips: trips.length,
+                totalStudents: students.length,
+                courseBreakdown: {}
+            };
+            
+            // Calculate course statistics
+            ['สธท.', 'นอส.บก.ทท.', 'สธร.'].forEach(course => {
+                const courseStudents = students.filter(s => s.course === course);
+                summaryData.courseBreakdown[course] = {
+                    count: courseStudents.length,
+                    buses: busConfig[course]
+                };
+            });
+            
+            if (format === 'excel') {
+                exportSummaryToExcel(summaryData);
+            } else {
+                exportSummaryToPDF(summaryData);
+            }
+        }
+
+        // Export to Excel
+        function exportToExcel(trip, reportStudents) {
+            const headers = ['ลำดับ', 'ชื่อ-นามสกุล', 'เบอร์โทร', 'หลักสูตร', 'รถบัส', 'สถานะ', 'หมายเหตุ'];
+            
+            let csvContent = "data:text/csv;charset=utf-8,\uFEFF";
+            csvContent += headers.join(',') + '\n';
+            
+            reportStudents.forEach((student, index) => {
+                const row = [
+                    index + 1,
+                    `"${student.name}"`,
+                    student.phone,
+                    student.course,
+                    student.bus,
+                    'รอเช็คชื่อ',
+                    ''
+                ];
+                csvContent += row.join(',') + '\n';
+            });
+            
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", `รายงาน_${trip.name}_${new Date().toISOString().split('T')[0]}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            
+            showMessage('ส่งออกรายงาน Excel เรียบร้อยแล้ว', 'success');
+        }
+
+        // Export to PDF (simplified version)
+        function exportToPDF(trip, reportStudents) {
+            const printWindow = window.open('', '_blank');
+            const htmlContent = `
+                <!DOCTYPE html>
+                <html>
+                <head>
+                    <meta charset="UTF-8">
+                    <title>รายงานการดูงาน - ${trip.name}</title>
+                    <style>
+                        body { font-family: 'Sarabun', Arial, sans-serif; margin: 20px; }
+                        h1 { text-align: center; color: #333; }
+                        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+                        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+                        th { background-color: #f2f2f2; font-weight: bold; }
+                        .header-info { margin-bottom: 20px; }
+                    </style>
+                </head>
+                <body>
+                    <h1>รายงานการดูงาน</h1>
+                    <div class="header-info">
+                        <p><strong>ชื่อการดูงาน:</strong> ${trip.name}</p>
+                        <p><strong>วันที่:</strong> ${formatDate(trip.startDate)} - ${formatDate(trip.endDate)}</p>
+                        <p><strong>จำนวนนักเรียน:</strong> ${reportStudents.length} คน</p>
+                        <p><strong>วันที่พิมพ์:</strong> ${new Date().toLocaleDateString('th-TH')}</p>
+                    </div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ลำดับ</th>
+                                <th>ชื่อ-นามสกุล</th>
+                                <th>เบอร์โทร</th>
+                                <th>หลักสูตร</th>
+                                <th>รถบัส</th>
+                                <th>สถานะ</th>
+                                <th>หมายเหตุ</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${reportStudents.map((student, index) => `
+                                <tr>
+                                    <td>${index + 1}</td>
+                                    <td>${student.name}</td>
+                                    <td>${student.phone}</td>
+                                    <td>${student.course}</td>
+                                    <td>รถบัสคันที่ ${student.bus}</td>
+                                    <td>รอเช็คชื่อ</td>
+                                    <td></td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </body>
+                </html>
+            `;
+            
+            printWindow.document.write(htmlContent);
+            printWindow.document.close();
+            printWindow.print();
+            
+            showMessage('เปิดหน้าต่างพิมพ์ PDF เรียบร้อยแล้ว', 'success');
+        }
+
+        // Export summary to Excel
+        function exportSummaryToExcel(summaryData) {
+            let csvContent = "data:text/csv;charset=utf-8,\uFEFF";
+            csvContent += "สรุปรายงานระบบเช็คชื่อการดูงาน\n";
+            csvContent += `วันที่สร้างรายงาน,${new Date().toLocaleDateString('th-TH')}\n\n`;
+            
+            csvContent += "สถิติทั่วไป\n";
+            csvContent += `การดูงานทั้งหมด,${summaryData.totalTrips}\n`;
+            csvContent += `นักเรียนทั้งหมด,${summaryData.totalStudents}\n\n`;
+            
+            csvContent += "สถิติตามหลักสูตร\n";
+            csvContent += "หลักสูตร,จำนวนนักเรียน,จำนวนรถบัส\n";
+            
+            Object.keys(summaryData.courseBreakdown).forEach(course => {
+                const data = summaryData.courseBreakdown[course];
+                csvContent += `${course},${data.count},${data.buses}\n`;
+            });
+            
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", `สรุปรายงาน_${new Date().toISOString().split('T')[0]}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            
+            showMessage('ส่งออกสรุปรายงาน Excel เรียบร้อยแล้ว', 'success');
+        }
+
+        // Export summary to PDF
+        function exportSummaryToPDF(summaryData) {
+            const printWindow = window.open('', '_blank');
+            const htmlContent = `
+                <!DOCTYPE html>
+                <html>
+                <head>
+                    <meta charset="UTF-8">
+                    <title>สรุปรายงานระบบเช็คชื่อการดูงาน</title>
+                    <style>
+                        body { font-family: 'Sarabun', Arial, sans-serif; margin: 20px; }
+                        h1 { text-align: center; color: #333; }
+                        .summary-box { background: #f8f9fa; padding: 15px; margin: 10px 0; border-radius: 5px; }
+                        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+                        th, td { border: 1px solid #ddd; padding: 8px; text-align: center; }
+                        th { background-color: #f2f2f2; font-weight: bold; }
+                    </style>
+                </head>
+                <body>
+                    <h1>สรุปรายงานระบบเช็คชื่อการดูงาน</h1>
+                    <p><strong>วันที่สร้างรายงาน:</strong> ${new Date().toLocaleDateString('th-TH')}</p>
+                    
+                    <div class="summary-box">
+                        <h3>สถิติทั่วไป</h3>
+                        <p>การดูงานทั้งหมด: <strong>${summaryData.totalTrips}</strong> รายการ</p>
+                        <p>นักเรียนทั้งหมด: <strong>${summaryData.totalStudents}</strong> คน</p>
+                    </div>
+                    
+                    <h3>สถิติตามหลักสูตร</h3>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>หลักสูตร</th>
+                                <th>จำนวนนักเรียน</th>
+                                <th>จำนวนรถบัส</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${Object.keys(summaryData.courseBreakdown).map(course => {
+                                const data = summaryData.courseBreakdown[course];
+                                return `
+                                    <tr>
+                                        <td>${course}</td>
+                                        <td>${data.count} คน</td>
+                                        <td>${data.buses} คัน</td>
+                                    </tr>
+                                `;
+                            }).join('')}
+                        </tbody>
+                    </table>
+                </body>
+                </html>
+            `;
+            
+            printWindow.document.write(htmlContent);
+            printWindow.document.close();
+            printWindow.print();
+            
+            showMessage('เปิดหน้าต่างพิมพ์สรุปรายงาน PDF เรียบร้อยแล้ว', 'success');
+        }
+
+        // Update statistics
+        function updateStatistics() {
+            document.getElementById('totalTrips').textContent = trips.length;
+            document.getElementById('totalStudents').textContent = students.length;
+            document.getElementById('todayAttendance').textContent = Object.keys(currentAttendance).length;
+            
+            // Update course statistics
+            ['สธท.', 'นอส.บก.ทท.', 'สธร.'].forEach(course => {
+                const courseStudents = students.filter(s => s.course === course);
+                const element = document.getElementById(`courseStats-${course}`);
+                if (element) {
+                    element.textContent = `${courseStudents.length} คน`;
+                }
+            });
+        }
+
+        // Course version management
+        function addCourseVersion(course) {
+            const input = document.getElementById(`versionInput-${course}`);
+            const version = input.value.trim();
+            
+            if (!version) {
+                showMessage('กรุณากรอกเลขรุ่น', 'error');
+                return;
+            }
+            
+            if (courseVersions[course].includes(version)) {
+                showMessage('รุ่นนี้มีอยู่แล้ว', 'error');
+                return;
+            }
+            
+            courseVersions[course].push(version);
+            renderCourseVersions(course);
+            input.value = '';
+            showMessage(`เพิ่มรุ่น ${version} ในหลักสูตร ${course} เรียบร้อยแล้ว`, 'success');
+        }
+
+        function removeCourseVersion(course, version) {
+            if (confirm(`คุณต้องการลบ ${version} จากหลักสูตร ${course} หรือไม่?`)) {
+                const index = courseVersions[course].indexOf(version);
+                if (index > -1) {
+                    courseVersions[course].splice(index, 1);
+                    renderCourseVersions(course);
+                    showMessage(`ลบ ${version} จากหลักสูตร ${course} เรียบร้อยแล้ว`, 'success');
+                }
+            }
+        }
+
+        function renderCourseVersions(course) {
+            const container = document.getElementById(`courseVersions-${course}`);
+            const colorClass = course === 'สธท.' ? 'blue' : 
+                             course === 'นอส.บก.ทท.' ? 'green' : 'orange';
+            
+            container.innerHTML = courseVersions[course].map(version => `
+                <span class="inline-block bg-${colorClass}-100 text-${colorClass}-800 px-2 py-1 rounded text-sm mr-1 mb-1">
+                    ${version} 
+                    <button onclick="removeCourseVersion('${course}', '${version}')" class="ml-1 text-red-600 hover:text-red-800 font-bold">×</button>
+                </span>
+            `).join('');
+        }
+
+        // Initialize course versions display
+        function initializeCourseVersions() {
+            ['สธท.', 'นอส.บก.ทท.', 'สธร.'].forEach(course => {
+                renderCourseVersions(course);
+            });
+        }
+
+        // Upload course image
+        function uploadCourseImage(course) {
+            const fileInput = document.getElementById(`imageUpload-${course}`);
+            const file = fileInput.files[0];
+            
+            if (!file) return;
+            
+            // Validate file type
+            const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png'];
+            if (!allowedTypes.includes(file.type)) {
+                showMessage('กรุณาเลือกไฟล์รูปภาพ (JPG, PNG) เท่านั้น', 'error');
+                return;
+            }
+            
+            // Validate file size (max 5MB)
+            const maxSize = 5 * 1024 * 1024; // 5MB
+            if (file.size > maxSize) {
+                showMessage('ขนาดไฟล์ต้องไม่เกิน 5MB', 'error');
+                return;
+            }
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const imageElement = document.getElementById(`courseImage-${course}`);
+                const iconElement = document.getElementById(`courseIcon-${course}`);
+                
+                // Show image and hide icon
+                imageElement.src = e.target.result;
+                imageElement.classList.remove('hidden');
+                iconElement.classList.add('hidden');
+                
+                // Store image data in localStorage for persistence
+                localStorage.setItem(`courseImage-${course}`, e.target.result);
+                
+                showMessage(`อัปโหลดรูปหลักสูตร ${course} เรียบร้อยแล้ว`, 'success');
+            };
+            
+            reader.onerror = function() {
+                showMessage('เกิดข้อผิดพลาดในการอ่านไฟล์', 'error');
+            };
+            
+            reader.readAsDataURL(file);
+        }
+
+        // Load saved course images
+        function loadSavedCourseImages() {
+            ['สธท.', 'นอส.บก.ทท.', 'สธร.'].forEach(course => {
+                const savedImage = localStorage.getItem(`courseImage-${course}`);
+                if (savedImage) {
+                    const imageElement = document.getElementById(`courseImage-${course}`);
+                    const iconElement = document.getElementById(`courseIcon-${course}`);
+                    
+                    if (imageElement && iconElement) {
+                        imageElement.src = savedImage;
+                        imageElement.classList.remove('hidden');
+                        iconElement.classList.add('hidden');
+                    }
+                }
+            });
+        }
+
+        // Utility functions
+        function formatDate(dateString) {
+            const date = new Date(dateString);
+            return date.toLocaleDateString('th-TH');
+        }
+
+        function showMessage(message, type) {
+            const container = document.getElementById('messageContainer');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `${type === 'success' ? 'success-message' : 'error-message'} p-4 rounded-lg shadow-lg mb-2 max-w-sm`;
+            messageDiv.textContent = message;
+            
+            container.appendChild(messageDiv);
+            
+            setTimeout(() => {
+                messageDiv.remove();
+            }, 5000);
+        }
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9768534a7291a1ae',t:'MTc1NjQzMTQ2OS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
